@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "207 · 30/11/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "208 · 30/11/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1838,8 +1838,14 @@ function rvAvisos(dia,hist,D){
     const tot=rvTotal(d,D.articulos),c=D.clientes[d.cli];
     if(d.cob>0&&Math.abs(d.cob-tot)>.05)A.push({d,c:"cob",txt:`Cobrado ${eur(d.cob)} € y ${d.tipo==="2"?"la entrega":d.tipo==="3"?"la nota de valor":"el albarán"} es de ${eur(tot)} €`});
     if(!c)A.push({d,c:"cli",txt:`El cliente ${d.cli} no está en el fichero de clientes`});
-    else if(d.tipo!=="2"){if(c.dto>0&&!d.dto)A.push({d,c:"dto",txt:`Sin el ${c.dto} % de descuento que tiene en su ficha`});
-      if(!c.dto&&d.dto>0)A.push({d,c:"dto",txt:`Con ${d.dto} % de descuento y en su ficha no tiene`})}
+    else if(d.tipo!=="2"){
+      // descuento: lo que suele llevar este cliente (si hay al menos 2 ventas anteriores y siempre el mismo) manda sobre la ficha
+      const pd=[];hist.forEach(h=>h.docs.forEach(x=>{if(x.cli===d.cli&&x.tipo!=="2")pd.push(x.dto)}));
+      const hab=pd.length>=2&&pd.every(v=>v===pd[0])?pd[0]:null,fd=v=>v?`el ${v} %`:"sin descuento";
+      if(hab!==null&&d.dto!==hab)A.push({d,c:"dto",txt:`Siempre va ${hab?"con "+fd(hab):"sin descuento"} y esta vez ${d.dto?"con el "+d.dto+" %":"sin descuento"}`});
+      else if(hab!==null&&hab!==c.dto)A.push({d,c:"dtoficha",txt:`Siempre va ${hab?"con "+fd(hab):"sin descuento"} y en su ficha ${c.dto?"tiene el "+c.dto+" %":"no tiene descuento"}: conviene corregir la ficha`});
+      else if(hab===null){if(c.dto>0&&!d.dto)A.push({d,c:"dto",txt:`Sin el ${c.dto} % de descuento que tiene en su ficha`});
+        if(!c.dto&&d.dto>0)A.push({d,c:"dto",txt:`Con ${d.dto} % de descuento y en su ficha no tiene`})}}
     if(d.tipo!=="2"){const prev=[];hist.forEach(h=>h.docs.forEach(x=>{if(x.cli===d.cli&&x.tipo!=="2")prev.push({x,cobro:h.cobros.some(k=>k.cli===d.cli)})}));
       if(prev.length>=2){const cont=prev.filter(p=>p.x.cob>0).length,repo=prev.filter(p=>!p.x.cob&&p.cobro).length,hoy=dia.cobros.some(k=>k.cli===d.cli);
         if(cont===prev.length&&!d.cob)A.push({d,c:"pago",txt:"Siempre paga al contado y esta vez lo deja a crédito"});
