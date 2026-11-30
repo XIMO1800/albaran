@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "206 · 28/11/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "207 · 30/11/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1766,10 +1766,13 @@ const rvNum=s=>{const n=parseFloat(String(s||"").trim().replace(/^0+(?=-)/,""));
 const rvFecha=s=>s.slice(4,8)+"-"+s.slice(2,4)+"-"+s.slice(0,2);
 function rvLeer(g){
   const L=t=>String(t||"").split(/\r?\n/).filter(l=>l.trim().length>12);
-  const docs=L(g.cab).map(l=>({doc:l.slice(0,7),tipo:l[0],num:l.slice(1,7),cli:l.slice(7,13),fecha:rvFecha(l.slice(15,23)),hora:l.slice(23,25)+":"+l.slice(25,27),dto:rvNum(l.slice(27,34)),re:l[34]==="S",cob:rvNum(l.slice(35)),lin:[]}));
+  // el número de documento casi siempre ocupa 7 cifras (tipo + 6), pero a veces viene más largo (3.787.878): todo se lee
+  // a partir de lo que va detrás (cliente de 6 cifras, dos espacios y la fecha), no por posiciones fijas desde el principio
+  const C=l=>{const m=/^(\d)(\d+)(\d{6})  (\d{8})(.*)$/.exec(l);return m?{doc:m[1]+m[2],tipo:m[1],num:String(+m[2].slice(-7)),cli:m[3],fecha:rvFecha(m[4]),r:m[5]}:null};
+  const docs=L(g.cab).map(C).filter(Boolean).map(x=>({doc:x.doc,tipo:x.tipo,num:x.num,cli:x.cli,fecha:x.fecha,hora:x.r.slice(0,2)+":"+x.r.slice(2,4),dto:rvNum(x.r.slice(4,11)),re:x.r[11]==="S",cob:rvNum(x.r.slice(12)),lin:[]}));
   const por={};docs.forEach(d=>por[d.doc]=d);
-  L(g.lin).forEach(l=>{const d=por[l.slice(0,7)];if(d)d.lin.push({a:l.slice(7,15).trim(),pz:rvNum(l.slice(15,20)),kg:rvNum(l.slice(20,28)),p:rvNum(l.slice(28,35))})});
-  const cobros=L(g.cob).map(l=>({tipo:l[0],num:l.slice(1,7),cli:l.slice(7,13),fecha:rvFecha(l.slice(15,23)),imp:rvNum(l.slice(23))}));
+  L(g.lin).forEach(l=>{const m=/^(\d+?)([A-Za-z].{7})(.*)$/.exec(l);if(!m)return;const d=por[m[1]],r=m[3];if(d)d.lin.push({a:m[2].trim(),pz:rvNum(r.slice(0,5)),kg:rvNum(r.slice(5,13)),p:rvNum(r.slice(13,20))})});
+  const cobros=L(g.cob).map(C).filter(Boolean).map(x=>({tipo:x.tipo,num:x.num,cli:x.cli,fecha:x.fecha,imp:rvNum(x.r)}));
   docs.sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora));
   return {id:g.id,docs,cobros};
 }
