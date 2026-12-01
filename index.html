@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "214 · 01/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "215 · 01/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1161,7 +1161,7 @@ function vVerAlb(app){
   app.innerHTML=`<div class="wrap">
     <div class="acc" style="justify-content:space-between;align-items:center;margin-bottom:10px"><button class="btn sm" id="bVolver">← Volver</button>
       ${a.estado==="ANULADO"?`<span class="chip e-ANULADO">Anulado</span>`:""}</div>
-    <div class="card"><b style="font-family:var(--display);font-size:24px">${fDiaPed(a.fecha+"T12:00:00")}</b><div class="muted"><span class="nalb">Albarán nº ${esc(a.num)}</span> · ${esc(a.cliente)} · pedidos ${esc(a.pedidos)}${a.creadoPor?` · emitido por ${esc(a.creadoPor)}`:""}</div></div>
+    <div class="card"><b style="font-family:var(--display);font-size:24px">${fDiaPed(a.fecha+"T12:00:00")}</b><div class="muted"><span class="nalb">Albarán nº ${esc(a.num)}</span> · ${esc(a.cliente)} · pedidos ${esc(a.pedidos)}${a.creadoPor?` · emitido por ${esc(a.creadoPor)}`:""}</div>${a.estado!=="ANULADO"?`<div class="muted" style="font-size:13px;margin-top:4px">Impreso: ${a.impreso?esc(a.impreso):impTxt(a)}</div>`:""}</div>
     ${a.obs?`<div class="obsbox">${esc(a.obs)}</div>`:""}
     <div class="card">${filas}</div>
     ${S.rol==="ADMIN"&&a.estado==="ANULADO"&&S.pedidos.some(x=>String(x.albaran)===String(a.num)&&x.estado==="ALBARANADO")?`<div class="aviso">Este albarán está anulado pero sus pedidos siguen «con albarán».</div><button class="btn pri" id="bDevA">Devolver sus pedidos a «Preparado»</button>`:""}
@@ -1433,11 +1433,11 @@ function vAlbaranesDesk(app){
   const albs=(S.H.data?S.H.data.albaranes:[]).slice().sort((a,b)=>ordMes(hPasado(),+a.num,+b.num));
   const val=albs.filter(a=>a.estado!=="ANULADO");
   const filas=albs.map(a=>`<tr class="cl" data-alb="${esc(a.num)}"><td><b>${fDia(a.fecha)}</b></td><td class="nalb">${esc(a.num)}</td><td>${esc(a.cliente)}</td><td>${esc(a.pedidos)}</td><td class="n">${a.lineas.length}</td><td class="n">${kgf(a.kg)}</td><td class="n"><b>${eur(a.total)} €</b></td>
-    <td>${a.estado==="ANULADO"?`<span class="chip e-ANULADO">Anulado</span>`:`<span class="chip e-PREPARADO">Emitido</span>`}</td><td>${a.estado==="ANULADO"?"":a.exportado?`<span class="tag ok">Exportado ${fDiaCorto(a.exportado)}</span>`:`<span class="tag no">Pendiente</span>`}</td><td>${esc(a.creadoPor||"")}</td></tr>`).join("");
+    <td>${a.estado==="ANULADO"?`<span class="chip e-ANULADO">Anulado</span>`:`<span class="chip e-PREPARADO">Emitido</span>`}</td><td>${a.estado==="ANULADO"?"":a.exportado?`<span class="tag ok">Exportado ${fDiaCorto(a.exportado)}</span>`:`<span class="tag no">Pendiente</span>`}</td><td>${esc(a.creadoPor||"")}</td><td>${impTxt(a)}</td></tr>`).join("");
   app.innerHTML=`<div class="wrap">${filtroFechas()}
     <div class="kpis"><div class="kpi"><span>Albaranes</span><b>${val.length}</b></div><div class="kpi"><span>Kg</span><b>${kgf(val.reduce((s,a)=>s+(+a.kg||0),0))}</b></div><div class="kpi"><span>Importe</span><b>${eur(val.reduce((s,a)=>s+(+a.total||0),0))} €</b></div><div class="kpi"><span>Sin exportar</span><b>${val.filter(a=>!a.exportado).length}</b></div></div>
-    <div class="tblw"><table class="t"><thead><tr><th>Fecha</th><th>Nº</th><th>Cliente</th><th>Pedidos</th><th class="n">Líneas</th><th class="n">Kg</th><th class="n">Total</th><th>Estado</th><th>Programa gestión</th><th>Emitido por</th></tr></thead>
-    <tbody>${filas||`<tr><td colspan="10" class="vacio">No hay albaranes en esas fechas.</td></tr>`}</tbody></table></div></div>`;
+    <div class="tblw"><table class="t"><thead><tr><th>Fecha</th><th>Nº</th><th>Cliente</th><th>Pedidos</th><th class="n">Líneas</th><th class="n">Kg</th><th class="n">Total</th><th>Estado</th><th>Programa gestión</th><th>Emitido por</th><th>Impreso</th></tr></thead>
+    <tbody>${filas||`<tr><td colspan="11" class="vacio">No hay albaranes en esas fechas.</td></tr>`}</tbody></table></div></div>`;
   enlazarFiltro(app);
   app.onclick=e=>{const r=e.target.closest("[data-alb]");if(r)abrirAlbaran(r.dataset.alb)};
 }
@@ -1537,7 +1537,14 @@ function imprimir(tam,margen){
   st.textContent=`@media print{@page{size:${tam};margin:${margen}}}`;
   setTimeout(()=>window.print(),100);
 }
-function imprimirAlbaran(a){
+// se apunta en la hoja cada vez que se manda a imprimir un albarán (para saber si un papel no llegó o nunca se sacó)
+const IMPRESO_DESDE="2026-12-01T19:45:00Z"; // antes de esta fecha no se apuntaba
+function impTxt(a){const v=String(a.impreso||"").split(" · ").filter(Boolean);
+  if(!v.length)return a.estado==="ANULADO"?"":String(a.creado||"")<IMPRESO_DESDE?`<span class="muted">sin registro</span>`:`<span class="av-mal">no impreso</span>`;
+  return esc(v[0].slice(0,5)+" "+v[0].slice(11,16))+(v.length>1?` <span class="muted">(${v.length} veces)</span>`:"")}
+async function marcarImpreso(a){try{const j=await api("marcarImpreso",{num:String(a.num)});a.impreso=j.impreso;
+    [S.albaranes,(S.H.data||{}).albaranes||[]].forEach(L=>L.forEach(x=>{if(String(x.num)===String(a.num))x.impreso=j.impreso}))}catch(e){}}
+function imprimirAlbaran(a){marcarImpreso(a);
   const copia=tag=>{let ant=null;const varios=new Set(a.lineas.map(l=>l.pedido)).size>1;
     const filas=a.lineas.map(l=>{let s="";if(varios&&l.pedido!==ant){const p=S.pedidos.find(x=>x.id===l.pedido);s=`<tr class="sep"><td colspan="5">Pedido ${esc(l.pedido)}${p?(()=>{const d=new Date(p.creado);return `<span style="margin-left:5mm;font-weight:400">(${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(2)})</span>`})():""}</td></tr>`;ant=l.pedido}
       return s+`<tr><td class="n">${l.pz}</td><td style="${estiloG(grupoDe(l.c))}"><i class="pdot"></i><b>${esc(nomDe(l.c,l.n))}</b> <span style="font-size:8pt;color:#555">${esc(l.c)}</span></td><td class="n">${kgf(l.kg)}</td><td class="n">${eur(l.p)}</td><td class="n">${eur(r2(l.kg*l.p))}</td></tr>`}).join("");

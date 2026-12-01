@@ -20,7 +20,7 @@
 var HOJAS = {
   PRODUCTOS:      ['CODIGO','NOMBRE','GRUPO','PRECIO','PZ_BANDEJA','ACTIVO','ORDEN','PESO_MEDIO'],
   PEDIDOS:        ['ID','CREADO','CREADO_POR','ESTADO','OBS','LINEAS_JSON','VERSION','ACTUALIZADO','ACTUALIZADO_POR','ALBARAN','OBS_FABRICA'],
-  ALBARANES:      ['NUM','FECHA','CLIENTE','PEDIDOS','KG','TOTAL','OBS','ESTADO','CREADO','CREADO_POR','EXPORTADO','EXPORTADO_POR'],
+  ALBARANES:      ['NUM','FECHA','CLIENTE','PEDIDOS','KG','TOTAL','OBS','ESTADO','CREADO','CREADO_POR','EXPORTADO','EXPORTADO_POR','IMPRESO'],
   ALBARAN_LINEAS: ['NUM','FECHA','CLIENTE','PEDIDO','CODIGO','NOMBRE','PIEZAS','KG','PRECIO','IMPORTE'],
   USUARIOS:       ['NOMBRE','PIN','ROL'],
   LOG:            ['FECHA','USUARIO','ACCION','REF','DETALLE']
@@ -375,6 +375,17 @@ var ACCIONES = {
   },
 
   // Marca albaranes como exportados al programa de gestión
+  // Cada vez que se manda a imprimir un albarán se apunta cuándo y quién («01/12 20:45 JOAQUIN · 02/12 09:10 OFICINA»)
+  marcarImpreso: function (req, u) {
+    permitir_(u, ['OFICINA','ADMIN']);
+    var f = buscar_('ALBARANES', 'NUM', req.num);
+    if (!f) throw new Error('No existe el albarán ' + req.num);
+    var t = Utilities.formatDate(new Date(), 'Europe/Madrid', 'dd/MM/yyyy HH:mm') + ' ' + u.nombre;
+    var v = String(f.obj.IMPRESO || ''); v = v ? v + ' · ' + t : t;
+    escribir_(hoja_('ALBARANES'), f.fila, {IMPRESO: v});
+    return {impreso: v};
+  },
+
   marcarExportado: function (req, u) {
     permitir_(u, ['OFICINA','ADMIN']);
     var sh = hoja_('ALBARANES'), ahora = new Date(), n = 0;
@@ -451,7 +462,7 @@ function iso_(v) { return v instanceof Date ? v.toISOString() : String(v || '');
 
 function asegurarHojas_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (PropertiesService.getScriptProperties().getProperty('HOJAS_OK') === '4') return;
+  if (PropertiesService.getScriptProperties().getProperty('HOJAS_OK') === '5') return;
   Object.keys(HOJAS).forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (!sh) sh = ss.insertSheet(n);
@@ -473,7 +484,7 @@ function asegurarHojas_() {
   });
   var h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (h1 && h1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(h1);
-  PropertiesService.getScriptProperties().setProperty('HOJAS_OK', '4');
+  PropertiesService.getScriptProperties().setProperty('HOJAS_OK', '5');
 }
 
 // Ejecuta esta función una vez desde el editor para crear las pestañas
@@ -485,7 +496,7 @@ function PREPARAR_HOJA() {
 function albaranOut_(a, lineas) {
   return {num: String(a.NUM), fecha: fechaTxt_(a.FECHA), cliente: a.CLIENTE, pedidos: String(a.PEDIDOS),
           kg: +a.KG, total: +a.TOTAL, obs: a.OBS, estado: a.ESTADO, creadoPor: a.CREADO_POR, creado: iso_(a.CREADO),
-          exportado: a.EXPORTADO ? iso_(a.EXPORTADO) : '', exportadoPor: a.EXPORTADO_POR || '',
+          exportado: a.EXPORTADO ? iso_(a.EXPORTADO) : '', exportadoPor: a.EXPORTADO_POR || '', impreso: String(a.IMPRESO || ''),
           lineas: lineas.filter(function (l) { return String(l.NUM) === String(a.NUM); })
             .map(function (l) { return {pedido: String(l.PEDIDO), c: l.CODIGO, n: l.NOMBRE, pz: +l.PIEZAS, kg: +l.KG, p: +l.PRECIO}; })};
 }
