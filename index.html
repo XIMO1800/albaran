@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "223 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "224 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1910,7 +1910,8 @@ function vAvRev(app){
     const i=dias.findIndex(x=>x.id===R.dia),dia=dias[i];
     const otras=rutas.filter(r=>r!==ruta).map(r=>R.datos[r]).filter(o=>o&&o.dias);
     const D={clientes:Object.assign({},...otras.map(o=>o.D.clientes),X.D.clientes),articulos:Object.assign({},...otras.map(o=>o.D.articulos),X.D.articulos)};
-    const hist=dias.slice(i+1).concat(...otras.map(o=>o.dias.filter(x=>x.id<dia.id))).sort((a,b)=>b.id.localeCompare(a.id)),A=rvAvisos(dia,hist,D);
+    const vistos=new Set(dia.docs.map(d=>d.doc)),hist=dias.slice(i+1).concat(...otras.map(o=>o.dias.filter(x=>x.id<dia.id))).sort((a,b)=>b.id.localeCompare(a.id))
+      .map(h=>Object.assign({},h,{docs:h.docs.filter(d=>!vistos.has(d.doc)&&vistos.add(d.doc))})),A=rvAvisos(dia,hist,D);
     const fechas=x=>{const f=[...new Set(x.docs.map(d=>d.fecha).concat(x.cobros.map(k=>k.fecha)))].sort();return f.length?f.length>1?avDL(f[0])+" – "+avDL(f[f.length-1]):avDL(f[0]):x.id};
     const tot=d=>rvTotal(d,D.articulos),venta=dia.docs.reduce((s,d)=>s+tot(d),0),cont=dia.docs.reduce((s,d)=>s+d.cob,0),cobr=dia.cobros.reduce((s,k)=>s+k.imp,0);
     // avisos ya revisados: se guardan en la configuración de autoventa (hoja) con quién, cuándo y una nota
@@ -2197,7 +2198,7 @@ async function avPdaSuma(){const c=avCuadre();if(!c)return;const ini=c.fecha?avI
   try{const rutas=[...new Set([avRuta(c.vendedor),...Object.values(AV_RUTA_DEF)].filter(Boolean))],por={};
     for(const r of rutas){if(Object.values(por).some(x=>x.docs.length))break; // con la PDA del vendedor basta; las otras solo si esa no tiene nada
       const j=await api("avRevision",{ruta:r,n:14});const docs={},dias=new Set();
-      (j.grupos||[]).map(rvLeer).forEach(g=>g.docs.forEach(d=>{if(d.fecha>=ini&&d.fecha<=fin){docs[d.doc]=d;dias.add(d.fecha)}}));
+      (j.grupos||[]).map(rvLeer).forEach(g=>g.docs.forEach(d=>{if(d.fecha>=ini&&d.fecha<=fin&&!docs[d.doc]){docs[d.doc]=d;dias.add(d.fecha)}})); // de la descarga más nueva a la más vieja: si un albarán se corrigió y se volvió a descargar, vale la corrección
       por[r]={docs:Object.values(docs),dias:[...dias].sort(),arts:j.articulos||{}}}
     // la ruta del vendedor; si esa no tiene nada en estas fechas y otra sí, la otra (avisará de que es de otra PDA)
     let r=avRuta(c.vendedor);if(!por[r]||!por[r].docs.length){const o=rutas.find(x=>por[x]&&por[x].docs.length);if(o)r=o}
