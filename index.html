@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "222 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "223 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -2195,7 +2195,8 @@ const avPdaBotones=pri=>`<div class="acc"><button class="btn sm ${pri?"pri":""}"
 async function avPdaSuma(){const c=avCuadre();if(!c)return;const ini=c.fecha?avIni(c.fecha):avIniC(c),fin=c.cierre||hoy();
   S.av.pdaLista="cargando";avRepintar();
   try{const rutas=[...new Set([avRuta(c.vendedor),...Object.values(AV_RUTA_DEF)].filter(Boolean))],por={};
-    for(const r of rutas){const j=await api("avRevision",{ruta:r,n:40});const docs={},dias=new Set();
+    for(const r of rutas){if(Object.values(por).some(x=>x.docs.length))break; // con la PDA del vendedor basta; las otras solo si esa no tiene nada
+      const j=await api("avRevision",{ruta:r,n:14});const docs={},dias=new Set();
       (j.grupos||[]).map(rvLeer).forEach(g=>g.docs.forEach(d=>{if(d.fecha>=ini&&d.fecha<=fin){docs[d.doc]=d;dias.add(d.fecha)}}));
       por[r]={docs:Object.values(docs),dias:[...dias].sort(),arts:j.articulos||{}}}
     // la ruta del vendedor; si esa no tiene nada en estas fechas y otra sí, la otra (avisará de que es de otra PDA)
