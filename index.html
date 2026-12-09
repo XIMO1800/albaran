@@ -520,7 +520,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "224 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "225 · 09/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1819,9 +1819,9 @@ const rvLunes=iso=>{const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()-((d.
 // historial por semanas: para cada cliente, sus marcas de las semanas anteriores (como la hoja de papel: una columna por semana)
 function rvSemanas(dia,hist,n){
   const f0=(dia.docs[0]||{}).fecha||(dia.cobros[0]||{}).fecha;if(!f0)return {sem:[],por:{}};
-  const l0=rvLunes(f0),sem=[],eti={};const d=new Date(l0+"T12:00:00"),e=new Date(f0+"T12:00:00");
-  // cada columna es una semana; se rotula con el mismo día de la semana que el que se revisa
-  for(let i=0;i<n;i++){d.setDate(d.getDate()-7);e.setDate(e.getDate()-7);const l=d.toISOString().slice(0,10);sem.push(l);eti[l]=e.getDate()+"/"+(e.getMonth()+1)}
+  const l0=rvLunes(f0),sem=[],eti={};const d=new Date(l0+"T12:00:00");
+  // cada columna es una semana (de lunes a domingo) y se rotula con la fecha de su lunes
+  for(let i=0;i<n;i++){d.setDate(d.getDate()-7);const l=d.toISOString().slice(0,10);sem.push(l);eti[l]=d.getDate()+"/"+(d.getMonth()+1)}
   const por={},docs={};// por[cli][lunes] = [marcas]; docs[cli][lunes] = [{x,h}] para poder abrir esos albaranes
   hist.forEach(h=>{h.docs.forEach(x=>{const l=rvLunes(x.fecha);if(!sem.includes(l))return;((por[x.cli]=por[x.cli]||{})[l]=por[x.cli][l]||[]).push(rvMarca(x,h));
     const dc=(docs[x.cli]=docs[x.cli]||{});if(!(dc[l]=dc[l]||[]).some(y=>y.x.doc===x.doc))dc[l].push({x,h})});
@@ -1931,7 +1931,7 @@ function vAvRev(app){
     const lineasD=d=>`${d.lin.map(l=>`<div><span>${esc(rvArtN(l.a,D.articulos))}</span><span>${l.pz} pz</span><span>${kgf(l.kg)} kg</span><span>${l.pz&&l.p>0?kgf(r2(l.kg/l.pz*1000)/1000)+" kg/pz":""}</span><span>${eur(l.p)} €${rvPorUd(l.a,D.articulos)?"/ud":""}</span></div>`).join("")}${d.dto?`<div><span>Descuento ${d.dto} %</span></div>`:""}`;
     const verH=rid=>{if(hv.rid!==rid)return"";const L=(H.docs[hv.cli]||{})[hv.l]||[];if(!L.length)return"";
       return `<div class="rvl rvhv">${L.map(({x,h})=>`<div class="rvhvc"><b>${esc(rvTipo(x))} ${x.num}</b><span>${avDL(x.fecha)} ${x.hora}</span><span>${eur(tot(x))} €</span><span>${rvMarca(x,h)}</span></div>${lineasD(x)}`).join("")}</div>`};
-    const cabH=NS?`<div class="rvd rvcab"><span></span><span class="rvp">Pueblo</span><span></span><span></span><span class="rvm">Hoy</span><span class="rvhs">${H.sem.map(l=>`<span class="rvhc">${H.eti[l]}</span>`).join("")}</span></div>`:"";
+    const cabH=NS?`<div class="rvd rvcab"><span></span><span class="rvp">Pueblo</span><span></span><span></span><span class="rvm">Hoy</span><span class="rvhs">${H.sem.map(l=>`<span class="rvhc" title="Semana del lunes ${H.eti[l]}">${H.eti[l]}</span>`).join("")}</span></div>`:"";
     const filaD=d=>`<div class="rvd${conA.has(d.doc)?" mal":""}${ab===d.doc?" on":""}" data-rvd="${d.doc}"><span class="rvh">${d.hora}</span>${NS?`<span class="rvp">${esc(rvPob(cli(d.cli),d.cli))}</span>`:""}<span class="rvc"><b>${esc(cli(d.cli).n||d.cli)}</b><small>${esc(rvTipo(d))} ${d.num}${!NS&&rvPob(cli(d.cli),d.cli)?" · "+esc(rvPob(cli(d.cli),d.cli)):""}</small></span><span class="rvi">${eur(tot(d))} €<small>${d.tipo==="2"?"":(d.cob>0?"contado":"crédito")+(d.pagoC?" ✎":"")}</small></span>${celda(rvMarca(d,dia),habit(d.cli),"rvm")}${histD(d.cli,d.doc)}</div>${(()=>{const hoyB=ab===d.doc||hv.rid===d.doc?`<div class="rvl">${d.lin.map(l=>`<div><span>${esc(rvArtN(l.a,D.articulos))}</span><span>${l.pz} pz</span><span>${kgf(l.kg)} kg</span><span>${l.pz&&l.p>0?kgf(r2(l.kg/l.pz*1000)/1000)+" kg/pz":""}</span><span>${eur(l.p)} €${rvPorUd(l.a,D.articulos)?"/ud":""}</span></div>`).join("")}${d.dto?`<div><span>Descuento ${d.dto} %</span></div>`:""}${d.tipo!=="2"?`<div class="rvpago"><span>Pago:</span><a class="${d.cob>0?"on":""}" data-rvpago="cont">contado</a><a class="${d.cob>0?"":"on"}" data-rvpago="cred">crédito</a>${d.pagoC?`<small>corregido por ${esc(d.pagoC.por)} ${fElA(d.pagoC.f)} · en la PDA: ${d.cob0>0?"contado":"crédito"} ·</small><a data-rvpago="pda">como en la PDA</a>`:""}</div>`:""}</div>`:"",ant=verH(d.doc);return ant?`<div class="rvcmp"><div><div class="rvcmpt">Hoy</div>${hoyB}</div><div><div class="rvcmpt">Anterior</div>${ant}</div></div>`:hoyB})()}`;
     cuerpo=`${desk?`<div class="rvsel"><span class="rvselt">Día</span>${dias.map(x=>`<a data-rvdia="${x.id}" class="${x.id===R.dia?"on":""}">${fechas(x)}</a>`).join("")}</div>`:`<div class="meses">${dias.map(x=>`<button data-rvdia="${x.id}" class="${x.id===R.dia?"on":""}">${fechas(x)}</button>`).join("")}</div>`}
       <div class="rvres">${dia.docs.length} documentos · venta <b>${eur(venta)} €</b> · cobrado en ventas ${eur(cont)} € · cobros de anteriores ${eur(cobr)} €</div>
