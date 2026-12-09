@@ -143,9 +143,14 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); }
   catch (err) { return json_({ok: false, error: 'Petición no válida'}); }
 
-  var lock = LockService.getScriptLock();
-  try { lock.waitLock(20000); }
-  catch (err) { return json_({ok: false, error: 'Servidor ocupado, inténtalo otra vez'}); }
+  // Las consultas que solo leen no esperan turno: así una lectura larga (revisión de albaranes, ficheros de la PDA)
+  // no deja a los demás con «Servidor ocupado». Solo hacen cola las que escriben en la hoja.
+  var SOLO_LEER = {login: 1, datos: 1, historial: 1, historialPedido: 1, avDatos: 1, avRevision: 1, pdaLista: 1, pdaFichero: 1};
+  var lock = SOLO_LEER[req.accion] ? null : LockService.getScriptLock();
+  if (lock) {
+    try { lock.waitLock(30000); }
+    catch (err) { return json_({ok: false, error: 'Servidor ocupado, inténtalo otra vez'}); }
+  }
 
   try {
     asegurarHojas_();
@@ -159,7 +164,7 @@ function doPost(e) {
   } catch (err) {
     return json_({ok: false, error: String(err.message || err)});
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
