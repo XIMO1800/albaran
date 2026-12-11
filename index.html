@@ -246,6 +246,7 @@ table.t tr.pr td.cc{white-space:nowrap}
 table.t tr.pr td.cc .dot{width:12px;height:12px;margin-right:8px}
 table.t input,table.t select{padding:6px 8px;font-size:14px}
 table.t tfoot td{font-weight:700;background:var(--surface2)}
+table.t tfoot tr.sub td{font-weight:400;font-size:13px}table.t tfoot tr.sub td b{font-weight:700}
 table.t.sub{background:#fff;border:1px solid var(--line)}
 table.t.sub th{background:#ebe6e7;color:var(--fg)}
 .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -520,7 +521,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "227 · 11/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "228 · 11/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -1457,7 +1458,9 @@ function datosResumen(){
     const x=art[k]||(art[k]={c:k,n:nomDe(k,l.n),pz:0,kg:0,imp:0});x.pz+=+l.pz||0;x.kg+=+l.kg||0;x.imp+=imp;totLin+=imp;kgLin+=+l.kg||0;pzLin+=+l.pz||0}));
   const rk=rangos(S.productos),arts=Object.values(art).sort((a,b)=>(rk[a.c]??1e4)-(rk[b.c]??1e4)||a.n.localeCompare(b.n,"es"));
   const totAlb=r2(albs.reduce((s,a)=>s+(+a.total||0),0)),kgAlb=albs.reduce((s,a)=>s+(+a.kg||0),0);
-  return {albs,peds,arts,totLin:r2(totLin),kgLin,pzLin,totAlb,kgAlb,cuadra:Math.abs(r2(totLin)-totAlb)<0.005};
+  // lo que va a precio 0 (el requesón): no se factura en gestión, así que sus kilos se separan
+  let kg0=0,pz0=0;const n0=new Set();albs.forEach(a=>(a.lineas||[]).forEach(l=>{if(!(+l.p)&&(+l.kg||+l.pz)){kg0+=+l.kg||0;pz0+=+l.pz||0;n0.add(nomDe(String(l.c),l.n))}}));
+  return {albs,peds,arts,totLin:r2(totLin),kgLin,pzLin,totAlb,kgAlb,kg0,pz0,n0:[...n0].join(", "),cuadra:Math.abs(r2(totLin)-totAlb)<0.005};
 }
 const pedY=l=>l.length>1?l.slice(0,-1).join(", ")+" y "+l[l.length-1]:(l[0]||"");
 // descuento global del 5 % que se hace a la tienda en la factura de gestión
@@ -1468,7 +1471,7 @@ function vResumen(app){
   const R=datosResumen(), per=`${fDia(S.H.desde)} – ${fDia(S.H.hasta)}`, T=S.H.resTab||"alb";
   const tAlb=`<div class="tblw"><table class="t"><thead><tr><th>Fecha</th><th>Nº albarán</th><th>Cliente</th><th>Nº pedido</th><th class="n">Kg</th><th class="n">Importe</th><th class="n">Dto. 5 %</th><th class="n">Neto factura</th></tr></thead>
       <tbody>${R.albs.map(a=>`<tr data-ralb="${esc(a.num)}" style="cursor:pointer"><td><b>${fDia(a.fecha)}</b></td><td class="nalb">${esc(a.num)}</td><td>${esc(a.cliente||"")}</td><td>${pedY(R.peds(a))}</td><td class="n">${kgf(a.kg)}</td><td class="n">${eur(a.total)} €</td><td class="n muted">−${eur(dto5(a.total))}</td><td class="n"><b>${eur(r2(+a.total-dto5(a.total)))} €</b></td></tr>`).join("")||`<tr><td colspan="8" class="vacio">No hay albaranes en estas fechas.</td></tr>`}</tbody>
-      ${R.albs.length?`<tfoot><tr><th colspan="4">TOTAL · ${R.albs.length} albaranes</th><th class="n">${kgf(R.kgAlb)}</th><th class="n">${eur(R.totAlb)} €</th><th class="n">−${eur(dto5(R.totAlb))}</th><th class="n">${eur(r2(R.totAlb-dto5(R.totAlb)))} €</th></tr></tfoot>`:""}</table></div>`;
+      ${R.albs.length?`<tfoot><tr><th colspan="4">TOTAL · ${R.albs.length} albaranes</th><th class="n">${kgf(R.kgAlb)}</th><th class="n">${eur(R.totAlb)} €</th><th class="n">−${eur(dto5(R.totAlb))}</th><th class="n">${eur(r2(R.totAlb-dto5(R.totAlb)))} €</th></tr>${R.kg0?`<tr class="sub"><td colspan="4">${esc(R.n0)} · sin cargo · ${R.pz0} pz</td><td class="n">−${kgf(R.kg0)}</td><td colspan="3"></td></tr><tr class="sub"><td colspan="4"><b>Kilos facturados</b></td><td class="n"><b>${kgf(R.kgAlb-R.kg0)}</b></td><td colspan="3"></td></tr>`:""}</tfoot>`:""}</table></div>`;
   const tArt=`<div class="tblw"><table class="t"><thead><tr><th>Código</th><th>Artículo</th><th class="n">Piezas</th><th class="n">Kg</th><th class="n">€/kg medio</th><th class="n">Importe</th></tr></thead>
       <tbody>${R.arts.map(x=>`<tr><td class="nalb">${esc(x.c)}</td><td style="${estiloG(grupoDe(x.c))}"><i class="pdot"></i><b>${esc(x.n)}</b></td><td class="n">${x.pz}</td><td class="n">${kgf(x.kg)}</td><td class="n">${x.kg?eur(x.imp/x.kg):""}</td><td class="n">${eur(x.imp)} €</td></tr>`).join("")||`<tr><td colspan="6" class="vacio">No hay ventas en estas fechas.</td></tr>`}</tbody>
       ${R.arts.length?`<tfoot><tr><th colspan="2">TOTAL · ${R.arts.length} artículos</th><th class="n">${R.pzLin}</th><th class="n">${kgf(R.kgLin)}</th><th></th><th class="n">${eur(R.totLin)} €</th></tr></tfoot>`:""}</table></div>`;
@@ -1490,10 +1493,10 @@ function imprimirResumen(R,per,T){
   const st=`<style>#imp .res table{margin-top:2mm}#imp .res td,#imp .res th{padding:.7mm 1.6mm;font-size:8.5pt;line-height:1.12}#imp .res .pdot{width:2.2mm;height:2.2mm}#imp .res tfoot td{font-size:9.5pt;font-weight:700}#imp .res .meta{margin:2mm 0}</style>`;
   const nota=`<p style="margin-top:2mm;font-size:8.5pt">${R.cuadra?"✓ La suma de artículos coincide con la suma de albaranes ("+eur(R.totAlb)+" €).":"⚠ La suma de artículos ("+eur(R.totLin)+" €) no coincide con la de albaranes ("+eur(R.totAlb)+" €)."}</p>`;
   const alb=`<section class="copia res">${st}${cabecera("RESUMEN DE ALBARANES","",esc(per))}
-    <div class="meta"><div><b>Cliente:</b> CASA</div><div><b>Albaranes:</b> ${R.albs.length}</div><div><b>Kg:</b> ${kgf(R.kgAlb)}</div><div><b>Total:</b> ${eur(R.totAlb)} €</div><div><b>Neto (−5 %):</b> ${eur(r2(R.totAlb-dto5(R.totAlb)))} €</div></div>
+    <div class="meta"><div><b>Cliente:</b> CASA</div><div><b>Albaranes:</b> ${R.albs.length}</div><div><b>Kg:</b> ${kgf(R.kgAlb)}${R.kg0?` (facturados ${kgf(R.kgAlb-R.kg0)})`:""}</div><div><b>Total:</b> ${eur(R.totAlb)} €</div><div><b>Neto (−5 %):</b> ${eur(r2(R.totAlb-dto5(R.totAlb)))} €</div></div>
     <table><thead><tr><th style="width:15%">Fecha</th><th style="width:12%">Nº albarán</th><th>Nº pedido</th><th style="width:12%">Kg</th><th style="width:13%">Importe €</th><th style="width:11%">Dto. 5 %</th><th style="width:14%">Neto €</th></tr></thead>
     <tbody>${R.albs.map(a=>`<tr><td>${fDia(a.fecha)}</td><td>${esc(a.num)}</td><td>${pedY(R.peds(a))}</td><td class="n">${kgf(a.kg)}</td><td class="n">${eur(a.total)}</td><td class="n">−${eur(dto5(a.total))}</td><td class="n">${eur(r2(+a.total-dto5(a.total)))}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="3">TOTAL · ${R.albs.length} albaranes</td><td class="n">${kgf(R.kgAlb)}</td><td class="n">${eur(R.totAlb)}</td><td class="n">−${eur(dto5(R.totAlb))}</td><td class="n">${eur(r2(R.totAlb-dto5(R.totAlb)))}</td></tr></tfoot></table>${nota}</section>`;
+    <tfoot><tr><td colspan="3">TOTAL · ${R.albs.length} albaranes</td><td class="n">${kgf(R.kgAlb)}</td><td class="n">${eur(R.totAlb)}</td><td class="n">−${eur(dto5(R.totAlb))}</td><td class="n">${eur(r2(R.totAlb-dto5(R.totAlb)))}</td></tr>${R.kg0?`<tr><td colspan="3">${esc(R.n0)} · sin cargo · ${R.pz0} pz</td><td class="n">−${kgf(R.kg0)}</td><td colspan="3"></td></tr><tr><td colspan="3">Kilos facturados</td><td class="n">${kgf(R.kgAlb-R.kg0)}</td><td colspan="3"></td></tr>`:""}</tfoot></table>${nota}</section>`;
   const art=`<section class="copia res">${st}${cabecera("RESUMEN DE ARTÍCULOS","",esc(per))}
     <div class="meta"><div><b>Cliente:</b> CASA</div><div><b>Artículos:</b> ${R.arts.length}</div><div><b>Piezas:</b> ${R.pzLin}</div><div><b>Kg:</b> ${kgf(R.kgLin)}</div><div><b>Total:</b> ${eur(R.totLin)} €</div></div>
     <table><thead><tr><th style="width:12%">Código</th><th>Artículo</th><th style="width:9%">Piezas</th><th style="width:12%">Kg</th><th style="width:12%">€/kg medio</th><th style="width:15%">Importe €</th></tr></thead>
