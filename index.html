@@ -163,6 +163,7 @@ dialog::backdrop{background:rgba(29,22,24,.5)}
 .mvb{width:40px;height:38px;border:1.5px solid var(--line);background:#fff;border-radius:8px;font-weight:700;cursor:pointer;color:var(--brand)}
 .mvb:disabled{opacity:.3}
 .tog{border-radius:99px;padding:6px 12px;font-weight:700;border:1.5px solid var(--ok);background:#e1f2e7;color:var(--ok);cursor:pointer;font-size:14px;white-space:nowrap}
+.tog.udk{padding:3px 8px;font-size:12px;margin-left:4px;border-color:#1f3a6b;background:#e8edf5;color:#1f3a6b}
 .tog.off{border-color:var(--line);background:#fff;color:var(--muted)}
 /* escritorio: mismo marco y medidas que Recogida de leche */
 #side{display:none}
@@ -522,7 +523,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "234 · 16/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "235 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
@@ -594,6 +595,8 @@ const grupoDe=c=>(prod(c)||{}).g||"X";
 const base=g=>String(g||"X").charAt(0);
 const colorG=g=>(GRUPOS[base(g)]||GRUPOS.X)[1];
 const pmDe=c=>num((prod(c)||{}).pm);
+// artículos que van a precio fijo por unidad (kit degustación…): importe = piezas × precio
+const porUd=c=>!!(prod(c)||{}).u, impL=l=>r2((porUd(l.c)?num(l.pz):num(l.kg))*num(l.p)), uPr=c=>porUd(c)?"€/ud":"€/kg";
 const kgEst=l=>Math.round(num(l.pzS??l.pz)*pmDe(l.c)*1000)/1000;
 const nomDe=(c,n)=>String(n||(prod(c)||{}).n||c||"");
 const esPorc=g=>/^[MODC]P$/.test(g||"");
@@ -941,7 +944,7 @@ function vEditar(app){
     const k=seccion(p); if(k!==gAnt){h+=cabSecc(k);gAnt=k}
     const n=cant(p.c);
     h+=`<div class="prod ${n?"has":""}" style="${estiloG(p.g)}">
-      <div class="pn"><b>${esc(nomDe(p.c,p.n))}</b><span>${eur(p.p)} €/kg</span></div>
+      <div class="pn"><b>${esc(nomDe(p.c,p.n))}</b><span>${eur(p.p)} ${p.u?"€/ud":"€/kg"}</span></div>
       <div class="step"><button data-m="${esc(p.c)}" aria-label="Quitar una pieza">−</button><input class="num" inputmode="numeric" value="${n||""}" data-q="${esc(p.c)}" aria-label="Piezas ${esc(p.c)}"><button data-p="${esc(p.c)}" aria-label="Añadir una pieza">+</button></div>
       ${p.b>1?`<div class="band"><button data-bp="${esc(p.c)}">+ 1 ${esPorc(p.g)?"bolsa":"bandeja"} (${p.b} pz)</button>${n?`<span>${bandTxt(n,p.b,p.g)}</span>`:""}</div>`:""}
     </div>`;
@@ -1122,10 +1125,10 @@ function vAlbaran(app){
   const A=S.scr.alb;
   const filas=A.lineas.map((l,i)=>`<div class="lin">
       <div class="ln"><span class="dot" style="--c:var(${colorG(grupoDe(l.c))})"></span><b>${esc(nomDe(l.c,l.n))}</b> <small>${esc(l.c)} · ped. ${esc(l.pedido)}</small></div>
-      <div class="lt" id="lt${i}">${eur(r2(num(l.kg)*num(l.p)))} €</div>
+      <div class="lt" id="lt${i}">${eur(impL(l))} €</div>
       <div class="lf"><div><label class="l" for="ap${i}">Piezas</label><input id="ap${i}" class="num" inputmode="numeric" value="${l.pz}" data-i="${i}" data-f="pz"></div>
         <div><label class="l" for="ak${i}">Kg${l.aprox?` <span class="aprox" id="ax${i}">≈ aprox.</span>`:""}</label><input id="ak${i}" class="num" inputmode="decimal" value="${esc(dec(l.kg))}" data-i="${i}" data-f="kg"></div>
-        <div><label class="l" for="ae${i}">€/kg</label><input id="ae${i}" class="num" inputmode="decimal" value="${esc(dec(l.p))}" data-i="${i}" data-f="p"></div>
+        <div><label class="l" for="ae${i}">${uPr(l.c)}</label><input id="ae${i}" class="num" inputmode="decimal" value="${esc(dec(l.p))}" data-i="${i}" data-f="p"></div>
         <button class="x" data-del="${i}" aria-label="Quitar línea">×</button></div></div>`).join("");
   app.innerHTML=`<div class="wrap">
     <div class="acc" style="justify-content:space-between;align-items:center;margin-bottom:10px"><button class="btn sm" id="bVolver">← Volver</button><b>Nuevo albarán · pedidos ${A.pedidos.join(", ")}</b></div>
@@ -1136,11 +1139,11 @@ function vAlbaran(app){
     <button class="btn" id="bAdd" style="width:100%">+ Añadir línea</button>
     <div class="sec">Observaciones del albarán</div><textarea id="aO">${esc(A.obs)}</textarea><button type="button" class="btn sm mic" data-dictar="aO">🎤 Dictar</button>
     <p class="muted">El número se asigna al emitir. Después se imprimen dos copias: tienda y facturación.</p></div>`;
-  const tot=()=>A.lineas.reduce((s,l)=>s+r2(num(l.kg)*num(l.p)),0), kg=()=>A.lineas.reduce((s,l)=>s+num(l.kg),0);
+  const tot=()=>A.lineas.reduce((s,l)=>s+impL(l),0), kg=()=>A.lineas.reduce((s,l)=>s+num(l.kg),0);
   const pb=()=>barra(`<div class="tot"><small>${A.lineas.length} líneas · ${kgf(kg())} kg</small>${eur(tot())} €</div><button class="btn pri" id="bEmit">Emitir e imprimir</button>`);
   pb();
   app.oninput=e=>{const i=e.target.dataset.i,f=e.target.dataset.f;if(i==null)return;A.lineas[i][f]=e.target.value;{const l=A.lineas[i];if(f==="kg"&&l.aprox){l.aprox=false;const x=$("#ax"+i);if(x)x.remove()}if(f==="pz"&&l.aprox){l.kg=kgEst({c:l.c,pz:l.pz});const k=$("#ak"+i);if(k)k.value=dec(l.kg)}}
-    $("#lt"+i).textContent=eur(r2(num(A.lineas[i].kg)*num(A.lineas[i].p)))+" €";$(".tot").innerHTML=`<small>${A.lineas.length} líneas · ${kgf(kg())} kg</small>${eur(tot())} €`};
+    $("#lt"+i).textContent=eur(impL(A.lineas[i]))+" €";$(".tot").innerHTML=`<small>${A.lineas.length} líneas · ${kgf(kg())} kg</small>${eur(tot())} €`};
   app.onclick=e=>{if(e.target.dataset.del!=null){A.lineas.splice(+e.target.dataset.del,1);render()}};
   $("#aF").onchange=e=>A.fecha=e.target.value; $("#aC").oninput=e=>A.cliente=e.target.value; $("#aO").oninput=e=>A.obs=e.target.value;
   $("#bVolver").onclick=()=>{S.scr=null;render()};
@@ -1162,7 +1165,7 @@ function vVerAlb(app){
   const a=S.albaranes.find(x=>String(x.num)===String(S.scr.num))||((S.H.data||{}).albaranes||[]).find(x=>String(x.num)===String(S.scr.num));
   if(!a){S.scr=null;return render()}
   const filas=a.lineas.map(l=>`<div class="lin"><div class="ln"><b>${esc(nomDe(l.c,l.n))}</b> <small>${esc(l.c)} · ped. ${esc(l.pedido)}</small></div>
-    <div class="lt">${eur(r2(l.kg*l.p))} €</div><div class="muted" style="grid-column:1/-1;font-size:13px">${l.pz} pz · ${kgf(l.kg)} kg × ${eur(l.p)} €/kg</div></div>`).join("");
+    <div class="lt">${eur(impL(l))} €</div><div class="muted" style="grid-column:1/-1;font-size:13px">${l.pz} pz · ${kgf(l.kg)} kg${porUd(l.c)?` · ${l.pz} ud`:""} × ${eur(l.p)} ${uPr(l.c)}</div></div>`).join("");
   app.innerHTML=`<div class="wrap">
     <div class="acc" style="justify-content:space-between;align-items:center;margin-bottom:10px"><button class="btn sm" id="bVolver">← Volver</button>
       ${a.estado==="ANULADO"?`<span class="chip e-ANULADO">Anulado</span>`:""}</div>
@@ -1197,7 +1200,7 @@ function exportarCsv(albs,nombre){
   if(!albs.length)return toast("No hay albaranes que exportar",true);
   const f=x=>String(x).replace(".",",");
   const rows=[["ALBARAN","FECHA","CLIENTE","PEDIDO","CODIGO","DESCRIPCION","PIEZAS","KG","PRECIO","IMPORTE"]];
-  albs.slice().sort((a,b)=>(+a.num)-(+b.num)).forEach(a=>a.lineas.forEach(l=>rows.push([a.num,fCsv(a.fecha),a.cliente,l.pedido,l.c,l.n||(prod(l.c)||{}).n||"",l.pz,f(l.kg),f(l.p),f(r2(l.kg*l.p))])));
+  albs.slice().sort((a,b)=>(+a.num)-(+b.num)).forEach(a=>a.lineas.forEach(l=>rows.push([a.num,fCsv(a.fecha),a.cliente,l.pedido,l.c,l.n||(prod(l.c)||{}).n||"",l.pz,f(l.kg),f(l.p),f(impL(l))])));
   const csv=rows.map(r=>r.map(v=>/[;"\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(";")).join("\r\n");
   const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${nombre||"albaranes_tienda_"+hoy()}.csv`;document.body.appendChild(a);a.click();
@@ -1231,23 +1234,23 @@ function vPrecios(app){
         <td><input value="${esc(p.n)}" data-i="${i}" data-f="n" aria-label="Nombre" style="width:100%;min-width:10em"></td>
         <td>${tog(p,i)}</td>${precEsAdmin()?`<td>${togAv(p)}</td>`:""}
         <td class="tsel">${selG(p,i)}</td>
-        <td class="n"><input class="num" inputmode="decimal" value="${esc(dec(p.p))}" data-i="${i}" data-f="p" aria-label="Precio €/kg" style="width:5em"></td>
+        <td class="n" style="white-space:nowrap"><input class="num" inputmode="decimal" value="${esc(dec(p.p))}" data-i="${i}" data-f="p" aria-label="Precio" style="width:5em"><button class="tog udk ${p.u?"":"off"}" data-ud="${i}" title="Precio por kilo o por unidad (kit, pack…)">${p.u?"€/ud":"€/kg"}</button></td>
         <td class="n"><input class="num" inputmode="numeric" value="${p.b}" data-i="${i}" data-f="b" aria-label="Piezas por bandeja" style="width:3.5em"></td>
         <td class="n"><input class="num" inputmode="decimal" value="${p.pm?esc(dec(p.pm)):""}" data-i="${i}" data-f="pm" aria-label="Peso medio por pieza en kg" placeholder="—" style="width:4.5em"></td>
         <td><button class="x" data-del="${i}" aria-label="Borrar producto">×</button></td></tr>`}
-    h=`<div class="tblw"><table class="t"><thead><tr><th>Orden</th><th>Código</th><th>Nombre</th><th>Tienda</th>${precEsAdmin()?"<th>Autoventa</th>":""}<th>Especie</th><th class="n">€/kg</th><th class="n">Pz/<br>bandeja</th><th class="n">Kg/pz<br>aprox.</th><th></th></tr></thead><tbody>${h}</tbody></table></div>`;
+    h=`<div class="tblw"><table class="t"><thead><tr><th>Orden</th><th>Código</th><th>Nombre</th><th>Tienda</th>${precEsAdmin()?"<th>Autoventa</th>":""}<th>Especie</th><th class="n">Precio</th><th class="n">Pz/<br>bandeja</th><th class="n">Kg/pz<br>aprox.</th><th></th></tr></thead><tbody>${h}</tbody></table></div>`;
   } else {
     for(const p of lista){const i=idx(p),k=seccion(p,P);
       if(k!==k0){h+=cabSecc(k);k0=k}
       h+=`<div class="pcard ${p.activo===false?"off":""}" style="${estiloG(p.g)}">
         <div class="pc1"><input class="pcode" value="${esc(p.c)}" data-i="${i}" data-f="c" aria-label="Código" placeholder="Código"><input value="${esc(p.n)}" data-i="${i}" data-f="n" aria-label="Nombre" placeholder="Nombre"></div>
-        <div class="pc2"><label>Especie ${selG(p,i)}</label><label>€/kg<input class="num" inputmode="decimal" value="${esc(dec(p.p))}" data-i="${i}" data-f="p"></label><label>Pz/band.<input class="num" inputmode="numeric" value="${p.b}" data-i="${i}" data-f="b"></label><label>Kg/pz aprox.<input class="num" inputmode="decimal" value="${p.pm?esc(dec(p.pm)):""}" data-i="${i}" data-f="pm" placeholder="—"></label></div>
+        <div class="pc2"><label>Especie ${selG(p,i)}</label><label>Precio<span style="display:flex;gap:4px"><input class="num" inputmode="decimal" value="${esc(dec(p.p))}" data-i="${i}" data-f="p"><button class="tog udk ${p.u?"":"off"}" data-ud="${i}">${p.u?"€/ud":"€/kg"}</button></span></label><label>Pz/band.<input class="num" inputmode="numeric" value="${p.b}" data-i="${i}" data-f="b"></label><label>Kg/pz aprox.<input class="num" inputmode="decimal" value="${p.pm?esc(dec(p.pm)):""}" data-i="${i}" data-f="pm" placeholder="—"></label></div>
         <div class="pc3">${pos(p)}${tog(p,i)}${togAv(p)}${mov(p,i)}<button class="x" data-del="${i}" aria-label="Borrar producto">×</button></div></div>`}
   }
   app.innerHTML=`<div class="wrap">
     ${S.precAviso?`<div class="aviso">He marcado como «Porción …» ${S.precAviso} artículo(s) cuyo código lleva P en la 3ª letra. Revísalos y pulsa «Guardar artículos y precios» para que quede fijado.</div>`:""}
     ${precEsAdmin()?`<div class="av-fases" style="margin-bottom:10px"><button class="on">Artículos · tienda y autoventa</button><button id="bOrdAv">Orden de la hoja de autoventa</button></div>
-    <p class="nota">Aquí están <b>todos los artículos</b>. En cada uno eliges si sale en <b>Tienda</b> (pedidos de la tienda) y si va en <b>Autoventa</b> (hoja del cuadre). Con el <b>número</b> (escribe la posición) o con ↑ ↓ ordenas cómo lo ve la tienda, siempre dentro de su grupo; el orden de la hoja de autoventa se cambia en la otra pestaña. Nada se guarda hasta pulsar «Guardar».</p>`:""}<p class="nota">Precio €/kg que ve la tienda y sale en el albarán. «Pz/bandeja» es cuántas piezas lleva una bandeja, o cuántas cuñas lleva una bolsa en las porciones (1 si se pide suelto). «Kg/pz aprox.» es el peso medio de una pieza o cuña: si en fábrica no se pesa, el pedido y el albarán calculan los kilos con él. Para que un artículo vaya al bloque de <b>porciones</b>, elige en «Especie» la opción «Porción mezcla», «Porción oveja», «Porción D.O.» o «Porción cabra»; mantiene el color de su especie. Con ↑ ↓ cambias el orden dentro de cada grupo; es el orden en que lo ven la tienda y quien prepara. Nada se guarda hasta pulsar «Guardar».</p>
+    <p class="nota">Aquí están <b>todos los artículos</b>. En cada uno eliges si sale en <b>Tienda</b> (pedidos de la tienda) y si va en <b>Autoventa</b> (hoja del cuadre). Con el <b>número</b> (escribe la posición) o con ↑ ↓ ordenas cómo lo ve la tienda, siempre dentro de su grupo; el orden de la hoja de autoventa se cambia en la otra pestaña. Nada se guarda hasta pulsar «Guardar».</p>`:""}<p class="nota">Precio que ve la tienda y sale en el albarán: por kilo, o por unidad si pulsas «€/kg» y pasa a «€/ud» (kit, pack… importe = piezas × precio). «Pz/bandeja» es cuántas piezas lleva una bandeja, o cuántas cuñas lleva una bolsa en las porciones (1 si se pide suelto). «Kg/pz aprox.» es el peso medio de una pieza o cuña: si en fábrica no se pesa, el pedido y el albarán calculan los kilos con él. Para que un artículo vaya al bloque de <b>porciones</b>, elige en «Especie» la opción «Porción mezcla», «Porción oveja», «Porción D.O.» o «Porción cabra»; mantiene el color de su especie. Con ↑ ↓ cambias el orden dentro de cada grupo; es el orden en que lo ven la tienda y quien prepara. Nada se guarda hasta pulsar «Guardar».</p>
     ${h}</div>`;
   const cambios=precHayCambios();
   barra(desk?`<span class="muted">${cambios?"<b style=\"color:var(--warn)\">Hay cambios sin guardar</b>":P.length+" artículos"}</span><div class="acc"><button class="btn" id="bAddP">+ Nuevo artículo</button><button class="btn" id="bDesh" ${cambios?"":"disabled"}>Deshacer cambios</button><button class="btn pri" id="bGP" ${cambios?"":"disabled"}>Guardar artículos y precios</button></div>`
@@ -1266,6 +1269,7 @@ function vPrecios(app){
     if(t.id==="bOrdAv"){if(!(await salirPrecios()))return;S.tab="autoventa";S.av.sec="arts";S.av.arts=true;S.av.cur=null;render();scrollTo(0,0);return}
     if(t.dataset.avtog!=null){const c=t.dataset.avtog,a=S.precAv,en=new Set(avCfg().arts);
       if(precEnAv(c)){if(a.add.has(c))a.add.delete(c);else a.del.add(c)}else{if(en.has(c))a.del.delete(c);else a.add.add(c)}const y=scrollY;render();scrollTo(0,y);return}
+    if(t.dataset.ud!=null){const x=P[t.dataset.ud];if(x.u)delete x.u;else x.u=true;const y=scrollY;render();scrollTo(0,y);return}
     if(t.dataset.act!=null){P[t.dataset.act].activo=P[t.dataset.act].activo===false;const y=scrollY;render();scrollTo(0,y)}
     else if(t.dataset.mv!=null){const a=P[t.dataset.mv],b=vecino(a,+t.dataset.d);if(b){const ia=idx(a),ib=idx(b);P[ia]=b;P[ib]=a;render()}}
     else if(t.dataset.del!=null){const c=await confirmar("Borrar artículo","¿Borrar "+P[t.dataset.del].c+"? Si solo quieres que la tienda no lo vea, pulsa «Activo» para dejarlo «No activo».");if(c.ok){P.splice(+t.dataset.del,1);render()}}};
@@ -1458,7 +1462,7 @@ function datosResumen(){
   const albs=(S.H.data?S.H.data.albaranes:[]).filter(a=>a.estado!=="ANULADO").sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))||(+a.num)-(+b.num));
   const peds=a=>[...new Set((a.lineas||[]).map(l=>String(l.pedido||"")).filter(Boolean))];
   const art={};let totLin=0,kgLin=0,pzLin=0;
-  albs.forEach(a=>(a.lineas||[]).forEach(l=>{const imp=r2((+l.kg||0)*(+l.p||0));const k=String(l.c);
+  albs.forEach(a=>(a.lineas||[]).forEach(l=>{const imp=impL(l);const k=String(l.c);
     const x=art[k]||(art[k]={c:k,n:nomDe(k,l.n),pz:0,kg:0,imp:0});x.pz+=+l.pz||0;x.kg+=+l.kg||0;x.imp+=imp;totLin+=imp;kgLin+=+l.kg||0;pzLin+=+l.pz||0}));
   const rk=rangos(S.productos),arts=Object.values(art).sort((a,b)=>(rk[a.c]??1e4)-(rk[b.c]??1e4)||a.n.localeCompare(b.n,"es"));
   const totAlb=r2(albs.reduce((s,a)=>s+(+a.total||0),0)),kgAlb=albs.reduce((s,a)=>s+(+a.kg||0),0);
@@ -1477,7 +1481,7 @@ function vResumen(app){
       <tbody>${R.albs.map(a=>`<tr data-ralb="${esc(a.num)}" style="cursor:pointer"><td><b>${fDia(a.fecha)}</b></td><td class="nalb">${esc(a.num)}</td><td>${esc(a.cliente||"")}</td><td>${pedY(R.peds(a))}</td><td class="n">${kgf(a.kg)}</td><td class="n">${eur(a.total)} €</td><td class="n muted">−${eur(dto5(a.total))}</td><td class="n"><b>${eur(r2(+a.total-dto5(a.total)))} €</b></td></tr>`).join("")||`<tr><td colspan="8" class="vacio">No hay albaranes en estas fechas.</td></tr>`}</tbody>
       ${R.albs.length?`<tfoot><tr><th colspan="4">TOTAL · ${R.albs.length} albaranes</th><th class="n">${kgf(R.kgAlb)}</th><th class="n">${eur(R.totAlb)} €</th><th class="n">−${eur(dto5(R.totAlb))}</th><th class="n">${eur(r2(R.totAlb-dto5(R.totAlb)))} €</th></tr>${R.kg0?`<tr class="sub"><td colspan="4">${esc(R.n0)} · sin cargo · ${R.pz0} pz</td><td class="n">−${kgf(R.kg0)}</td><td colspan="3"></td></tr><tr class="sub fact"><td colspan="4"><b>Kilos facturados</b></td><td class="n"><b>${kgf(R.kgAlb-R.kg0)}</b></td><td colspan="3"></td></tr>`:""}</tfoot>`:""}</table></div>${R.albs.length?`<div class="resfin"><div><small>Total facturado</small><b>${eur(r2(R.totAlb-dto5(R.totAlb)))} €</b></div><div><small>Kilos facturados</small><b>${eur(r2(R.kgAlb-R.kg0))} kg</b></div></div>`:""}`;
   const tArt=`<div class="tblw"><table class="t"><thead><tr><th>Código</th><th>Artículo</th><th class="n">Piezas</th><th class="n">Kg</th><th class="n">€/kg medio</th><th class="n">Importe</th></tr></thead>
-      <tbody>${R.arts.map(x=>`<tr><td class="nalb">${esc(x.c)}</td><td style="${estiloG(grupoDe(x.c))}"><i class="pdot"></i><b>${esc(x.n)}</b></td><td class="n">${x.pz}</td><td class="n">${kgf(x.kg)}</td><td class="n">${x.kg?eur(x.imp/x.kg):""}</td><td class="n">${eur(x.imp)} €</td></tr>`).join("")||`<tr><td colspan="6" class="vacio">No hay ventas en estas fechas.</td></tr>`}</tbody>
+      <tbody>${R.arts.map(x=>`<tr><td class="nalb">${esc(x.c)}</td><td style="${estiloG(grupoDe(x.c))}"><i class="pdot"></i><b>${esc(x.n)}</b></td><td class="n">${x.pz}</td><td class="n">${kgf(x.kg)}</td><td class="n">${porUd(x.c)?(x.pz?eur(x.imp/x.pz)+" /ud":""):x.kg?eur(x.imp/x.kg):""}</td><td class="n">${eur(x.imp)} €</td></tr>`).join("")||`<tr><td colspan="6" class="vacio">No hay ventas en estas fechas.</td></tr>`}</tbody>
       ${R.arts.length?`<tfoot><tr><th colspan="2">TOTAL · ${R.arts.length} artículos</th><th class="n">${R.pzLin}</th><th class="n">${kgf(R.kgLin)}</th><th></th><th class="n">${eur(R.totLin)} €</th></tr></tfoot>`:""}</table></div>`;
   app.innerHTML=`<div class="wrap">${filtroFechas(`<div class="acc"><button class="btn sm" data-mes="0">Este mes</button><button class="btn sm" data-mes="-1">Mes anterior</button></div>`)}
     <div class="av-fases" style="margin:10px 0"><button data-rtab="alb" class="${T==="alb"?"on":""}">Albaranes (${R.albs.length})</button><button data-rtab="art" class="${T==="art"?"on":""}">Artículos vendidos (${R.arts.length})</button></div>
@@ -1556,7 +1560,7 @@ async function marcarImpreso(a){try{const j=await api("marcarImpreso",{num:Strin
 function imprimirAlbaran(a){marcarImpreso(a);
   const copia=tag=>{let ant=null;const varios=new Set(a.lineas.map(l=>l.pedido)).size>1;
     const filas=a.lineas.map(l=>{let s="";if(varios&&l.pedido!==ant){const p=S.pedidos.find(x=>x.id===l.pedido);s=`<tr class="sep"><td colspan="5">Pedido ${esc(l.pedido)}${p?(()=>{const d=new Date(p.creado);return `<span style="margin-left:5mm;font-weight:400">(${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(2)})</span>`})():""}</td></tr>`;ant=l.pedido}
-      return s+`<tr><td class="n">${l.pz}</td><td style="${estiloG(grupoDe(l.c))}"><i class="pdot"></i><b>${esc(nomDe(l.c,l.n))}</b> <span style="font-size:8pt;color:#555">${esc(l.c)}</span></td><td class="n">${kgf(l.kg)}</td><td class="n">${eur(l.p)}</td><td class="n">${eur(r2(l.kg*l.p))}</td></tr>`}).join("");
+      return s+`<tr><td class="n">${l.pz}</td><td style="${estiloG(grupoDe(l.c))}"><i class="pdot"></i><b>${esc(nomDe(l.c,l.n))}</b> <span style="font-size:8pt;color:#555">${esc(l.c)}</span></td><td class="n">${kgf(l.kg)}</td><td class="n">${eur(l.p)}${porUd(l.c)?" /ud":""}</td><td class="n">${eur(impL(l))}</td></tr>`}).join("");
     return `<section class="copia">${cabecera("ALBARÁN",a.num,tag)}
       <div class="meta"><div><b>Fecha:</b> ${fDia(a.fecha)}</div><div><b>Cliente:</b> ${esc(a.cliente)}</div>${(()=>{const ns=String(a.pedidos||"").split(/[,;\s]+/).filter(Boolean).map(n=>"nº "+esc(n));return `<div><b>${ns.length>1?"Pedidos":"Pedido"}:</b> ${ns.length>1?ns.slice(0,-1).join(", ")+" y "+ns[ns.length-1]:(ns[0]||"")}</div>`})()}</div>
       <table><thead><tr><th style="width:10%">Piezas</th><th>Concepto</th><th style="width:13%">Kg</th><th style="width:14%">Precio €/kg</th><th style="width:15%">Total €</th></tr></thead>
