@@ -18,7 +18,7 @@
    ===================================================================== */
 
 var HOJAS = {
-  PRODUCTOS:      ['CODIGO','NOMBRE','GRUPO','PRECIO','PZ_BANDEJA','ACTIVO','ORDEN','PESO_MEDIO','POR_UD'],
+  PRODUCTOS:      ['CODIGO','NOMBRE','GRUPO','PRECIO','PZ_BANDEJA','ACTIVO','ORDEN','PESO_MEDIO'],
   PEDIDOS:        ['ID','CREADO','CREADO_POR','ESTADO','OBS','LINEAS_JSON','VERSION','ACTUALIZADO','ACTUALIZADO_POR','ALBARAN','OBS_FABRICA'],
   ALBARANES:      ['NUM','FECHA','CLIENTE','PEDIDOS','KG','TOTAL','OBS','ESTADO','CREADO','CREADO_POR','EXPORTADO','EXPORTADO_POR','IMPRESO'],
   ALBARAN_LINEAS: ['NUM','FECHA','CLIENTE','PEDIDO','CODIGO','NOMBRE','PIEZAS','KG','PRECIO','IMPORTE'],
@@ -143,14 +143,9 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); }
   catch (err) { return json_({ok: false, error: 'Petición no válida'}); }
 
-  // Las consultas que solo leen no esperan turno: así una lectura larga (revisión de albaranes, ficheros de la PDA)
-  // no deja a los demás con «Servidor ocupado». Solo hacen cola las que escriben en la hoja.
-  var SOLO_LEER = {login: 1, datos: 1, historial: 1, historialPedido: 1, avDatos: 1, avRevision: 1, pdaLista: 1, pdaFichero: 1};
-  var lock = SOLO_LEER[req.accion] ? null : LockService.getScriptLock();
-  if (lock) {
-    try { lock.waitLock(30000); }
-    catch (err) { return json_({ok: false, error: 'Servidor ocupado, inténtalo otra vez'}); }
-  }
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); }
+  catch (err) { return json_({ok: false, error: 'Servidor ocupado, inténtalo otra vez'}); }
 
   try {
     asegurarHojas_();
@@ -164,7 +159,7 @@ function doPost(e) {
   } catch (err) {
     return json_({ok: false, error: String(err.message || err)});
   } finally {
-    if (lock) lock.releaseLock();
+    lock.releaseLock();
   }
 }
 
@@ -295,10 +290,9 @@ var ACCIONES = {
 
     var shA = hoja_('ALBARANES'), num = siguienteAlbaran_();
     var fecha = a.fecha ? new Date(a.fecha + 'T12:00:00') : new Date();
-    var cliente = a.cliente || 'CASA', kg = 0, total = 0, filasL = [], porUd = {};
-    productos_().forEach(function (p) { if (p.u) porUd[p.c] = 1; });   // a precio fijo por unidad: importe = piezas × precio
+    var cliente = a.cliente || 'CASA', kg = 0, total = 0, filasL = [];
     lineas.forEach(function (l) {
-      var imp = r2_((porUd[l.c] ? l.pz : l.kg) * l.p); kg += l.kg; total += imp;
+      var imp = r2_(l.kg * l.p); kg += l.kg; total += imp;
       filasL.push([num, fecha, cliente, l.pedido, l.c, l.n, l.pz, l.kg, l.p, imp]);
     });
     // el apóstrofo guarda «18,19» como texto: sin él la hoja lo convierte en el número 18,19 y se pierden los pedidos
@@ -407,7 +401,7 @@ var ACCIONES = {
     permitir_(u, ['OFICINA','ADMIN']);
     var ps = (req.productos || []).map(function (p, i) {
       return [String(p.c || '').trim(), String(p.n || ''), String(p.g || 'X'),
-              num_(p.p), Math.max(1, Math.round(num_(p.b) || 1)), p.activo === false ? 'NO' : 'SI', i + 1, r3_(num_(p.pm)), p.u ? 'SI' : ''];
+              num_(p.p), Math.max(1, Math.round(num_(p.b) || 1)), p.activo === false ? 'NO' : 'SI', i + 1, r3_(num_(p.pm))];
     }).filter(function (r) { return r[0]; });
     var vistos = {};
     ps.forEach(function (r) { if (vistos[r[0]]) throw new Error('Código repetido: ' + r[0]); vistos[r[0]] = 1; });
@@ -468,7 +462,7 @@ function iso_(v) { return v instanceof Date ? v.toISOString() : String(v || '');
 
 function asegurarHojas_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (PropertiesService.getScriptProperties().getProperty('HOJAS_OK') === '6') return;
+  if (PropertiesService.getScriptProperties().getProperty('HOJAS_OK') === '5') return;
   Object.keys(HOJAS).forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (!sh) sh = ss.insertSheet(n);
@@ -490,7 +484,7 @@ function asegurarHojas_() {
   });
   var h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (h1 && h1.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(h1);
-  PropertiesService.getScriptProperties().setProperty('HOJAS_OK', '6');
+  PropertiesService.getScriptProperties().setProperty('HOJAS_OK', '5');
 }
 
 // Ejecuta esta función una vez desde el editor para crear las pestañas
@@ -550,8 +544,7 @@ function comprobarVersion_(obj, version) {
 function productos_() {
   return leer_('PRODUCTOS').map(function (p) {
     return {c: String(p.CODIGO), n: String(p.NOMBRE), g: String(p.GRUPO || 'X'), p: num_(p.PRECIO),
-            b: Math.max(1, num_(p.PZ_BANDEJA) || 1), pm: num_(p.PESO_MEDIO), activo: String(p.ACTIVO).toUpperCase() !== 'NO',
-            u: String(p.POR_UD || '').toUpperCase() === 'SI' || undefined};
+            b: Math.max(1, num_(p.PZ_BANDEJA) || 1), pm: num_(p.PESO_MEDIO), activo: String(p.ACTIVO).toUpperCase() !== 'NO'};
   });
 }
 
