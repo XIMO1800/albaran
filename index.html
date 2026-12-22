@@ -18,9 +18,9 @@
   --bg:#f2efee; --card:#ffffff; --surface2:#f7f4f3; --fg:#1d1618; --muted:#6a5f61; --line:#ddd4d5;
   --accent:var(--brand); --accent-fg:#fff; --soft:var(--brand-soft);
   /* colores de tarjetón, como en TraceQueso */
-  --mezcla:#1e5e3a; --oveja:#1d3a7a; --do:#e0620b; --cabra:#b8a271; --averia:#c0262d; --otros:#6a5f61;
+  --mezcla:#1e5e3a; --oveja:#1d3a7a; --do:#e0620b; --cabra:#b8a271; --averia:#c0262d; --otros:#6a5f61; --variado:#6b3d7a;
   --danger:#c0262d; --ok:#1e7443; --warn:#9c5c00;
-  --mezcla-t:#e3efe7; --oveja-t:#e4e9f5; --do-t:#fdeedd; --cabra-t:#f6f0e1; --averia-t:#fbe4e4; --otros-t:#eeeae8;
+  --mezcla-t:#e3efe7; --oveja-t:#e4e9f5; --do-t:#fdeedd; --cabra-t:#f6f0e1; --averia-t:#fbe4e4; --otros-t:#eeeae8; --variado-t:#f1e8f4;
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --font:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -523,10 +523,10 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "235 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "236 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
-const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],V:["Avería","--averia"]};
+const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],K:["Variado","--variado"],V:["Avería","--averia"]};
 // Orden de preparación: sin sal y requesón, mezclas, ovejas, manchegos, cabras, porciones (3ª letra P) y averías
 const SECC = [["X","Sin sal y requesón"],["M","Mezcla"],["O","Oveja"],["D","Manchego D.O."],["C","Cabra"],["P","Porciones"],["V","Averías"]];
 const ESTADOS = ["ENVIADO","PREPARANDO","PREPARADO","ALBARANADO","ANULADO"];
@@ -599,17 +599,17 @@ const pmDe=c=>num((prod(c)||{}).pm);
 const porUd=c=>!!(prod(c)||{}).u, impL=l=>r2((porUd(l.c)?num(l.pz):num(l.kg))*num(l.p)), uPr=c=>porUd(c)?"€/ud":"€/kg";
 const kgEst=l=>Math.round(num(l.pzS??l.pz)*pmDe(l.c)*1000)/1000;
 const nomDe=(c,n)=>String(n||(prod(c)||{}).n||c||"");
-const esPorc=g=>/^[MODC]P$/.test(g||"");
+const esPorc=g=>/^[MODCK]P$/.test(g||"");
 const udB=(g,n)=>esPorc(g)?(n===1?"bolsa":"bolsas"):"band.";
 const bandTxt=(pz,b,g)=>b>1&&pz>=b?(pz%b===0?`${pz/b} ${udB(g,pz/b)}`:`${Math.floor(pz/b)} ${udB(g,Math.floor(pz/b))} + ${pz%b} pz`):"";
 const tintG=g=>colorG(g)+"-t";
 const estiloG=g=>`--c:var(${colorG(g)});--t:var(${tintG(g)})`;
 // Porciones: se marcan en «Especie» como «Porción mezcla/oveja/D.O./cabra» (MP, OP, DP, CP).
 // Mientras no haya ninguna marcada así, se deducen por la 3ª letra P del código.
-const OPC_G=[["X","Sin sal / requesón"],["M","Mezcla"],["O","Oveja"],["D","Manchego D.O."],["C","Cabra"],["MP","Porción mezcla"],["OP","Porción oveja"],["DP","Porción D.O."],["CP","Porción cabra"],["V","Avería"]];
-const hayPorcionMarcada=l=>(l||S.productos).some(p=>/^[MODC]P$/.test(p.g));
+const OPC_G=[["X","Sin sal / requesón"],["M","Mezcla"],["O","Oveja"],["D","Manchego D.O."],["C","Cabra"],["MP","Porción mezcla"],["OP","Porción oveja"],["DP","Porción D.O."],["CP","Porción cabra"],["KP","Porción variada (kit)"],["V","Avería"]];
+const hayPorcionMarcada=l=>(l||S.productos).some(p=>/^[MODCK]P$/.test(p.g));
 const pareceporcion=p=>"MODC".includes(base(p.g))&&String(p.g).length===1&&String(p.c||"").replace(/\s+/g,"").charAt(2)==="P";
-const esPorcion=(p,l)=>/^[MODC]P$/.test(p.g)||(!hayPorcionMarcada(l)&&pareceporcion(p));
+const esPorcion=(p,l)=>/^[MODCK]P$/.test(p.g)||(!hayPorcionMarcada(l)&&pareceporcion(p));
 const seccion=(p,l)=>p.g==="V"?"V":esPorcion(p,l)?"P":(GRUPOS[base(p.g)]?base(p.g):"X");
 const SECC_I=Object.fromEntries(SECC.map((x,i)=>[x[0],i]));
 const seccTit=k=>(SECC.find(x=>x[0]===k)||SECC[0])[1];
