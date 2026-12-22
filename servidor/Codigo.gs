@@ -418,6 +418,9 @@ var ACCIONES = {
     return {productos: productos_()};
   }
 };
+// Autoventa.gs añade sus acciones (ACCIONES_AV). Si Apps Script carga Autoventa antes que este archivo,
+// se añaden aquí; si lo carga después, las añade él. Así funciona sea cual sea el orden de los archivos.
+if (typeof ACCIONES_AV !== 'undefined') Object.keys(ACCIONES_AV).forEach(function (k) { ACCIONES[k] = ACCIONES_AV[k]; });
 
 /* ------------------- fichero para el programa de gestión ------------------- */
 // Carpeta de Drive «EXPORTACION PROGRAMA» (la misma de la recogida de leche). En el ordenador de
