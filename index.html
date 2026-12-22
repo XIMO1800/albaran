@@ -523,7 +523,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "237 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "238 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],K:["Variado","--variado"],V:["Avería","--averia"]};
@@ -1827,7 +1827,11 @@ const rvTit=t=>t.toLowerCase().replace(/(^|\s)(\p{L})/gu,(m,a,b)=>a+b.toUpperCas
 const rvPob=(c,cod)=>RV_CLI_POB[cod]||(!c?"":(RV_CP[c.cp]||(c.cp&&c.pob?"…"+rvTit(c.pob):rvTit(c.pob||""))));
 const rvTipo=d=>d.tipo==="2"?"Entrega":d.tipo==="3"?"N. valor":"Albarán";
 // cobros de anteriores: un ✱ por cada albarán cobrado (✱4 si son más de 3) y «a/c» si es una entrega a cuenta (sin número de albarán)
-const rvCobM=cs=>{const n=cs.filter(k=>+k.num).length,a=cs.length-n;return (n?" "+(n<=3?"✱".repeat(n):"✱"+n):"")+(a?" a/c":"")};
+// importe de cada albarán de las descargas (por número), para saber si un cobro lo paga entero o es a cuenta
+let RV_ALB={};
+// a cuenta: sin número de albarán; o paga menos que el albarán; o, si el albarán es de antes de las descargas, un importe redondo
+const rvACta=k=>{if(!+k.num)return true;const t=RV_ALB[+k.num];return t!=null?k.imp<t-0.02:Math.abs(k.imp-Math.round(k.imp))<0.005};
+const rvCobM=cs=>{const n=cs.filter(k=>!rvACta(k)).length,a=cs.length-n;return (n?" "+(n<=3?"✱".repeat(n):"✱"+n):"")+(a?" a/c":"")};
 const rvSinCob=m=>String(m).replace(/\s*✱+\d*/g,"").replace(/\s*a\/c/g,"").trim();
 const rvMarcaB=d=>d.tipo==="2"?"S":(d.cob>0?"C/C/"+(d.dto>0?"C":"S"):"C/CR");
 const rvMarca=(d,dia)=>rvMarcaB(d)+rvCobM(dia.cobros.filter(k=>k.cli===d.cli));
@@ -1938,6 +1942,7 @@ function vAvRev(app){
     const vistos=new Set(dia.docs.map(d=>d.doc)),hist=dias.slice(i+1).concat(...otras.map(o=>o.dias.filter(x=>x.id<dia.id))).sort((a,b)=>b.id.localeCompare(a.id))
       .map(h=>Object.assign({},h,{docs:h.docs.filter(d=>!vistos.has(d.doc)&&vistos.add(d.doc))})),A=rvAvisos(dia,hist,D);
     const fechas=x=>{const f=[...new Set(x.docs.map(d=>d.fecha).concat(x.cobros.map(k=>k.fecha)))].sort();return f.length?f.length>1?avDL(f[0])+" – "+avDL(f[f.length-1]):avDL(f[0]):x.id};
+    RV_ALB={};rutas.map(r=>R.datos[r]).filter(o=>o&&o.dias).forEach(o=>o.dias.forEach(h=>h.docs.forEach(x=>{if(+x.num&&RV_ALB[+x.num]==null)RV_ALB[+x.num]=rvTotal(x,D.articulos)})));
     const tot=d=>rvTotal(d,D.articulos),venta=dia.docs.reduce((s,d)=>s+tot(d),0),cont=dia.docs.reduce((s,d)=>s+d.cob,0),cobr=dia.cobros.reduce((s,k)=>s+k.imp,0);
     // avisos ya revisados: se guardan en la configuración de autoventa (hoja) con quién, cuándo y una nota
     const V=avCfg().rvVisto||{},clave=a=>ruta+"|"+(a.d?a.d.doc:"K"+a.k.num+"-"+a.k.cli)+"|"+a.c;
@@ -1973,7 +1978,7 @@ function vAvRev(app){
       ${AV.length?`<div class="card rvav rvvis">${AV.map(a=>`<div class="rva"><div><b>✓ ${quien(a)}</b><span>${a.txt}</span><small>Revisado por ${esc(a.v.por||"")} ${fElA(a.v.f)}</small><input class="rvnota" data-rvnota="${esc(a.key)}" value="${esc(a.v.nota||"")}" placeholder="Nota: qué era (p. ej. eran 8,35 kg)"></div><button class="btn sm" data-rvdes="${esc(a.key)}">Deshacer</button></div>`).join("")}</div>`:""}
       <div class="sec">Ventas</div><div class="card rvlista${NS?" conh":""}">${cabH}${dia.docs.map(filaD).join("")}</div>
       ${dia.cobros.length?`<div class="sec">Cobros de albaranes anteriores</div><div class="card rvlista${NS?" conh":""}">${dia.cobros.map(k=>{const kk="k"+k.num+k.cli,op=ab===kk;
-        return `<div class="rvd${op?" on":""}" data-rvd="${esc(kk)}" title="Ver el albarán que se cobra"><span class="rvh"></span>${NS?`<span class="rvp">${esc(rvPob(cli(k.cli),k.cli))}</span>`:""}<span class="rvc"><b>${esc(cli(k.cli).n||k.cli)}</b><small>${+k.num?"Albarán "+k.num:"Sin albarán"}</small></span><span class="rvi">${eur(k.imp)} €<small>cobro</small></span></div>${op?cobradoD(k):""}`}).join("")}</div>`:""}
+        return `<div class="rvd${op?" on":""}" data-rvd="${esc(kk)}" title="Ver el albarán que se cobra"><span class="rvh"></span>${NS?`<span class="rvp">${esc(rvPob(cli(k.cli),k.cli))}</span>`:""}<span class="rvc"><b>${esc(cli(k.cli).n||k.cli)}</b><small>${+k.num?"Albarán "+k.num:"Sin albarán"}</small></span><span class="rvi">${eur(k.imp)} €<small>${rvACta(k)?"a cuenta":"cobro"}</small></span></div>${op?cobradoD(k):""}`}).join("")}</div>`:""}
       <p class="muted" style="font-size:13px">Marcas: S = entrega sin IVA · C/C/S contado sin descuento · C/C/C contado con descuento · C/CR a crédito · ✱ un albarán anterior cobrado (✱✱ dos…) · a/c entrega a cuenta.${NS?" A la derecha, lo de las semanas anteriores; resaltado lo que no es lo habitual.":""} Toca una venta para ver sus líneas${NS?", o una semana anterior para ver lo que se le vendió":""}; toca un cobro para ver el albarán que se cobra.</p>`;
   }
   app.innerHTML=`<div class="wrap${desk?" rvdesk":""}">${desk?"":`<div class="acc" style="margin-bottom:8px"><button class="btn sm" id="rvVolver">← Autoventa</button></div>`}
