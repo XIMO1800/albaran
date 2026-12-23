@@ -523,7 +523,7 @@ body.desk .av-wrap{max-width:1200px}
 <script>
 /* =================== CONFIGURACIÓN =================== */
 // URL del Apps Script de la hoja PEDIDOS TIENDA (Implementar → Aplicación web). Se puede poner aquí o la primera vez en la app.
-const VERSION = "238 · 22/12/2026"; // subir junto con CACHE de sw.js en cada cambio
+const VERSION = "239 · 23/12/2026"; // subir junto con CACHE de sw.js en cada cambio
 const API_DEF = "https://script.google.com/macros/s/AKfycbysLH9zV2Tss0fjnkv9USLkm6HZx7y_sBxEPf9_XG_EzxTCydsWcHPoEPY6uGp51qk8LA/exec";
 const EMPRESA = {n:"LÁCTEOS CUQUERELLA, S.L.", s:"Quesos El Hidalgo · Manzanares"};
 const GRUPOS = {X:["Sin sal / requesón","--otros"],M:["Mezcla","--mezcla"],O:["Oveja","--oveja"],D:["Manchego D.O.","--do"],C:["Cabra","--cabra"],K:["Variado","--variado"],V:["Avería","--averia"]};
@@ -662,7 +662,17 @@ addEventListener("resize",()=>altoCab());
 const _QS=new URLSearchParams(location.search);
 window._desdeOfi=_QS.get("desde")==="oficina"; window._tabIni=_QS.get("tab")||null;
 if(window._desdeOfi||window._tabIni){ try{ const q=new URLSearchParams(location.search); q.delete("desde"); q.delete("tab"); history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")); }catch(e){} }
-function _pinTQ(){ try{ const s=JSON.parse(localStorage.getItem("tq_sesion")||"null"); if(!s||!s.u||!s.u.pin||!s.ts||Date.now()-s.ts>14*3600*1000) return ""; return String(s.u.pin).replace(/\D/g,""); }catch(e){ return ""; } }
+/* (239) MANDA EL USUARIO DE LA OFICINA (Joaquín, 23/12): aquí se quedaba guardado el último PIN metido en este ordenador y, al venir
+   de la oficina con otro usuario, se entraba como el anterior (en administración, como JOAQUIN). Ahora, viniendo de la oficina, el PIN
+   guardado solo vale si es el de esa persona, o si lo metió ella misma aquí viniendo de la oficina (ped_de: su PIN de pedidos es otro).
+   Quién es: la pestaña de la oficina que abre esta (opener.CU) y, si no está, la sesión de TraceQueso de este navegador. */
+function _quienOfi(){ let u=null;
+  try{ const o=window.opener&&window.opener.CU; if(o&&o.n) u={n:String(o.n),pin:String(o.pin||"").replace(/\D/g,"")}; }catch(e){}
+  if(!u) try{ const s=JSON.parse(localStorage.getItem("tq_sesion")||"null"); if(s&&s.u&&s.u.n&&s.ts&&Date.now()-s.ts<14*3600*1000) u={n:String(s.u.n),pin:String(s.u.pin||"").replace(/\D/g,"")}; }catch(e){}
+  return u; }
+window._ofiU=window._desdeOfi?_quienOfi():null;
+if(window._desdeOfi && S.pin && !(window._ofiU&&(S.pin===window._ofiU.pin||LS.get("ped_de","")===window._ofiU.n))){ S.pin=""; LS.del("ped_pin"); LS.del("ped_de"); }
+function _pinTQ(){ if(window._ofiU) return window._ofiU.pin; try{ const s=JSON.parse(localStorage.getItem("tq_sesion")||"null"); if(!s||!s.u||!s.u.pin||!s.ts||Date.now()-s.ts>14*3600*1000) return ""; return String(s.u.pin).replace(/\D/g,""); }catch(e){ return ""; } }
 function render(){
   if(window._tabIni && S.user){ S.tab=window._tabIni; window._tabIni=null; }
   document.body.classList.toggle("desk",!!S.user&&esDesk());document.documentElement.classList.toggle("desk",document.body.classList.contains("desk"));
@@ -700,7 +710,7 @@ function vLogin(app){
   const puntos=()=>{const n=i.value.length;$("#pDots").innerHTML=Array.from({length:Math.max(4,n)},(_,k)=>`<i class="${k<n?"on":""}"></i>`).join("")};
   const entrar=async()=>{if(enviando)return;const pin=i.value.trim();if(!pin)return i.focus();
     enviando=true;b.disabled=true;b.textContent="Entrando…";S.pin=pin;
-    try{const j=await api("datos");LS.set("ped_pin",pin);
+    try{const j=await api("datos");LS.set("ped_pin",pin); if(window._ofiU) LS.set("ped_de",window._ofiU.n); else LS.del("ped_de");
       S.user=j.usuario;S.rol=j.rol;S.productos=j.productos;S.pedidos=j.pedidos;S.albaranes=j.albaranes||[];S.ult=new Date();LS.set("ped_cache_prod",S.productos);
       S.tab=null;S.scr=null;render()}
     catch(err){toast(window._pinTQauto?"Tu PIN de TraceQueso no vale en pedidos. Escribe el de pedidos.":err.message,true);window._pinTQauto=false;S.pin="";S.user=null;i.value="";puntos();enviando=false;b.disabled=false;b.textContent="Entrar";i.focus()}};
